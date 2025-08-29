@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>파일 공유 플랫폼</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📁 파일 공유 플랫폼</h1>
+            <p>파일을 업로드하고 다른 사람들과 공유하세요</p>
+        </div>
+        
+        <div class="content">
+            <div class="upload-section">
+                <h2 style="color: #374151; margin-bottom: 20px; font-size: 1.2rem;">파일 업로드</h2>
+                <div class="upload-form">
+                    <div class="form-group">
+                        <label for="uploaderName">업로더 이름</label>
+                        <input type="text" id="uploaderName" placeholder="이름을 입력하세요">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="customFileName">파일 이름 (선택사항)</label>
+                        <input type="text" id="customFileName" placeholder="파일 이름을 지정하거나 비워두세요">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>파일 선택</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" id="fileInput" accept="*/*">
+                            <div class="file-input-display">
+                                <span id="fileStatus">파일을 선택하세요</span>
+                                <span>📁</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="upload-btn" id="uploadBtn" disabled>업로드하기</button>
+                </div>
+                
+                <div id="successMessage" class="success-message" style="display: none;">
+                    파일이 성공적으로 업로드되었습니다!
+                </div>
+            </div>
+            
+            <div class="files-section">
+                <div class="section-title">
+                    <span>📋 업로드된 파일 목록</span>
+                    <span id="fileCount" style="background: #e5e7eb; color: #374151; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem;">0개</span>
+                </div>
+                
+                <div class="file-list" id="fileList">
+                    <div class="empty-state">
+                        아직 업로드된 파일이 없습니다.<br>
+                        첫 번째 파일을 업로드해보세요! 🚀
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 메모리에 파일 저장 (실제 서버 환경에서는 서버 스토리지 사용)
+        let uploadedFiles = [];
+
+        // DOM 요소들
+        const uploaderNameInput = document.getElementById('uploaderName');
+        const customFileNameInput = document.getElementById('customFileName');
+        const fileInput = document.getElementById('fileInput');
+        const fileStatus = document.getElementById('fileStatus');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const successMessage = document.getElementById('successMessage');
+        const fileList = document.getElementById('fileList');
+        const fileCount = document.getElementById('fileCount');
+
+        // 파일 선택 이벤트
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileStatus.textContent = file.name;
+                if (!customFileNameInput.value) {
+                    customFileNameInput.value = file.name;
+                }
+                updateUploadButton();
+            } else {
+                fileStatus.textContent = '파일을 선택하세요';
+                updateUploadButton();
+            }
+        });
+
+        // 업로더 이름 입력 이벤트
+        uploaderNameInput.addEventListener('input', updateUploadButton);
+
+        function updateUploadButton() {
+            const hasFile = fileInput.files.length > 0;
+            const hasUploaderName = uploaderNameInput.value.trim() !== '';
+            uploadBtn.disabled = !(hasFile && hasUploaderName);
+        }
+
+        // 업로드 버튼 클릭 이벤트
+        uploadBtn.addEventListener('click', function() {
+            const file = fileInput.files[0];
+            const uploaderName = uploaderNameInput.value.trim();
+            const customFileName = customFileNameInput.value.trim() || file.name;
+
+            if (!file || !uploaderName) {
+                alert('파일과 업로더 이름을 모두 입력해주세요.');
+                return;
+            }
+
+            // 파일을 Base64로 인코딩하여 저장
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const fileData = {
+                    id: Date.now() + Math.random(),
+                    originalName: file.name,
+                    customName: customFileName,
+                    uploaderName: uploaderName,
+                    uploadDate: new Date().toLocaleDateString('ko-KR'),
+                    uploadTime: new Date().toLocaleTimeString('ko-KR'),
+                    size: file.size,
+                    type: file.type,
+                    data: e.target.result
+                };
+
+                uploadedFiles.push(fileData);
+                
+                // 성공 메시지 표시
+                successMessage.style.display = 'block';
+                setTimeout(() => {
+                    successMessage.style.display = 'none';
+                }, 3000);
+
+                // 폼 리셋
+                resetForm();
+                
+                // 파일 목록 업데이트
+                updateFileList();
+            };
+            
+            reader.readAsDataURL(file);
+        });
+
+        function resetForm() {
+            uploaderNameInput.value = '';
+            customFileNameInput.value = '';
+            fileInput.value = '';
+            fileStatus.textContent = '파일을 선택하세요';
+            uploadBtn.disabled = true;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function downloadFile(fileId) {
+            const file = uploadedFiles.find(f => f.id === fileId);
+            if (!file) {
+                alert('파일을 찾을 수 없습니다.');
+                return;
+            }
+
+            // 다운로드 링크 생성
+            const link = document.createElement('a');
+            link.href = file.data;
+            link.download = file.customName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function updateFileList() {
+            fileCount.textContent = `${uploadedFiles.length}개`;
+
+            if (uploadedFiles.length === 0) {
+                fileList.innerHTML = `
+                    <div class="empty-state">
+                        아직 업로드된 파일이 없습니다.<br>
+                        첫 번째 파일을 업로드해보세요! 🚀
+                    </div>
+                `;
+                return;
+            }
+
+            const filesHTML = uploadedFiles
+                .sort((a, b) => b.id - a.id) // 최신 파일이 위로
+                .map(file => `
+                    <div class="file-item">
+                        <div class="file-info">
+                            <div class="file-details">
+                                <a href="#" class="file-name" onclick="downloadFile(${file.id}); return false;">
+                                    📄 ${file.customName}
+                                </a>
+                                <div class="file-meta">
+                                    업로더: <strong>${file.uploaderName}</strong> | 
+                                    업로드: ${file.uploadDate} ${file.uploadTime} | 
+                                    크기: ${formatFileSize(file.size)}
+                                </div>
+                            </div>
+                            <button class="download-btn" onclick="downloadFile(${file.id})">
+                                ⬇️ 다운로드
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+            fileList.innerHTML = filesHTML;
+        }
+
+        // 페이지 로드 시 초기화
+        updateFileList();
+
+        // 전역 함수로 등록 (onclick에서 사용하기 위해)
+        window.downloadFile = downloadFile;
+    </script>
+</body>
+</html>
